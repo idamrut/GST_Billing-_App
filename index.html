@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GST & Project Billing App</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body class="bg-gray-100 text-gray-800 min-h-screen p-2 sm:p-6">
+    <div class="max-w-4xl mx-auto bg-white p-4 sm:p-8 rounded-2xl shadow-lg space-y-6" id="invoice-box">
+        <!-- Header -->
+        <div class="flex justify-between items-center border-b pb-4">
+            <div>
+                <h1 class="text-2xl font-bold text-blue-600">GST Tax Invoice</h1>
+                <p class="text-xs text-gray-500">Half-A4 Dual-Copy Generator</p>
+            </div>
+            <div class="text-right">
+                <input type="text" id="invNo" placeholder="Invoice No: #001" class="border p-1 rounded text-sm w-32 mb-1">
+                <br>
+                <input type="date" id="invDate" class="border p-1 rounded text-sm">
+            </div>
+        </div>
+
+        <!-- Company & Client Details -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="border p-4 rounded-xl space-y-2 bg-gray-50">
+                <h3 class="font-semibold text-sm text-gray-700">From (Your Business)</h3>
+                <input type="text" id="cName" placeholder="Business Name" class="w-full p-2 border rounded text-sm">
+                <input type="text" id="cGst" placeholder="GSTIN Number" class="w-full p-2 border rounded text-sm">
+            </div>
+            <div class="border p-4 rounded-xl space-y-2 bg-gray-50">
+                <h3 class="font-semibold text-sm text-gray-700">Bill To (Client)</h3>
+                <input type="text" id="clientName" placeholder="Client Name" class="w-full p-2 border rounded text-sm">
+                <input type="text" id="clientGst" placeholder="Client GSTIN (Optional)" class="w-full p-2 border rounded text-sm">
+            </div>
+        </div>
+
+        <!-- Items Table -->
+        <div>
+            <table class="w-full border-collapse text-sm" id="itemTable">
+                <thead>
+                    <tr class="bg-blue-600 text-white">
+                        <th class="p-2 text-left">Item Description</th>
+                        <th class="p-2 text-center">HSN</th>
+                        <th class="p-2 text-center">Qty</th>
+                        <th class="p-2 text-right">Price</th>
+                        <th class="p-2 text-right">Total</th>
+                        <th class="p-2 text-center">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="itemRows">
+                    <tr>
+                        <td class="p-2"><input type="text" placeholder="Service / Product" class="w-full p-1 border rounded desc"></td>
+                        <td class="p-2"><input type="text" placeholder="9954" class="w-full p-1 border rounded text-center hsn" value="9954"></td>
+                        <td class="p-2"><input type="number" value="1" class="w-full p-1 border rounded text-center qty" oninput="calculateTotal()"></td>
+                        <td class="p-2"><input type="number" placeholder="0" class="w-full p-1 border rounded text-right price" oninput="calculateTotal()"></td>
+                        <td class="p-2 text-right font-medium row-total">₹0.00</td>
+                        <td class="p-2 text-center"><button onclick="this.closest('tr').remove(); calculateTotal();" class="text-red-500 font-bold">×</button></td>
+                    </tr>
+                </tbody>
+            </table>
+            <button onclick="addRow()" class="mt-2 bg-gray-200 text-gray-700 px-3 py-1 rounded text-sm font-medium hover:bg-gray-300">+ Add Item</button>
+        </div>
+
+        <!-- Totals & GST Summary -->
+        <div class="flex justify-end border-t pt-4">
+            <div class="w-full sm:w-72 space-y-2 text-sm">
+                <div class="flex justify-between"><span>Subtotal:</span><span id="subTotal">₹0.00</span></div>
+                <div class="flex justify-between"><span>CGST (9%):</span><span id="cgstAmt">₹0.00</span></div>
+                <div class="flex justify-between"><span>SGST (9%):</span><span id="sgstAmt">₹0.00</span></div>
+                <div class="flex justify-between font-bold text-base border-t pt-2 text-blue-600"><span>Grand Total:</span><span id="grandTotal">₹0.00</span></div>
+            </div>
+        </div>
+
+        <!-- Download PDF Button -->
+        <div class="text-center pt-4">
+            <button onclick="downloadPDF()" class="bg-blue-600 text-white px-6 py-2.5 rounded-xl font-semibold shadow hover:bg-blue-700 w-full sm:w-auto">Download PDF Invoice</button>
+        </div>
+    </div>
+
+    <script>
+        function addRow() {
+            const tbody = document.getElementById('itemRows');
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td class="p-2"><input type="text" placeholder="Service / Product" class="w-full p-1 border rounded desc"></td>
+                <td class="p-2"><input type="text" placeholder="9954" class="w-full p-1 border rounded text-center hsn" value="9954"></td>
+                <td class="p-2"><input type="number" value="1" class="w-full p-1 border rounded text-center qty" oninput="calculateTotal()"></td>
+                <td class="p-2"><input type="number" placeholder="0" class="w-full p-1 border rounded text-right price" oninput="calculateTotal()"></td>
+                <td class="p-2 text-right font-medium row-total">₹0.00</td>
+                <td class="p-2 text-center"><button onclick="this.closest('tr').remove(); calculateTotal();" class="text-red-500 font-bold">×</button></td>
+            `;
+            tbody.appendChild(row);
+        }
+
+        function calculateTotal() {
+            let subTotal = 0;
+            const rows = document.querySelectorAll('#itemRows tr');
+            rows.forEach(row => {
+                const qty = parseFloat(row.querySelector('.qty').value) || 0;
+                const price = parseFloat(row.querySelector('.price').value) || 0;
+                const total = qty * price;
+                row.querySelector('.row-total').innerText = '₹' + total.toFixed(2);
+                subTotal += total;
+            });
+
+            const cgst = subTotal * 0.09;
+            const sgst = subTotal * 0.09;
+            const grandTotal = subTotal + cgst + sgst;
+
+            document.getElementById('subTotal').innerText = '₹' + subTotal.toFixed(2);
+            document.getElementById('cgstAmt').innerText = '₹' + cgst.toFixed(2);
+            document.getElementById('sgstAmt').innerText = '₹' + sgst.toFixed(2);
+            document.getElementById('grandTotal').innerText = '₹' + grandTotal.toFixed(2);
+        }
+
+        function downloadPDF() {
+            const element = document.getElementById('invoice-box');
+            const opt = {
+                margin:       5,
+                filename:     'GST_Invoice.pdf',
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2 },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            html2pdf().from(element).set(opt).save();
+        }
+    </script>
+</body>
+</html>
