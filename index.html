@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GST & Ledger Billing App</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body class="bg-gray-100 text-gray-800 min-h-screen pb-12">
+    <!-- Mobile Friendly Navigation Header -->
+    <header class="bg-blue-600 text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <h1 class="text-base font-bold flex items-center gap-2"><span>📊</span> GST Billing & Ledger</h1>
+            <nav class="flex gap-1.5 bg-blue-700 p-1 rounded-xl w-full sm:w-auto justify-center">
+                <button onclick="switchTab('invoice')" id="tab-invoice" class="px-3 py-1.5 rounded-lg bg-blue-900 font-medium text-xs sm:text-sm flex-1 sm:flex-none text-center">Invoice</button>
+                <button onclick="switchTab('clients')" id="tab-clients" class="px-3 py-1.5 rounded-lg hover:bg-blue-800 font-medium text-xs sm:text-sm flex-1 sm:flex-none text-center">Clients</button>
+                <button onclick="switchTab('settings')" id="tab-settings" class="px-3 py-1.5 rounded-lg hover:bg-blue-800 font-medium text-xs sm:text-sm flex-1 sm:flex-none text-center">Profile</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto p-3 sm:p-6 space-y-6">
+        
+        <!-- TAB 1: INVOICE GENERATOR -->
+        <section id="section-invoice" class="space-y-4">
+            <div class="bg-white p-4 sm:p-6 rounded-2xl shadow-md space-y-4" id="invoice-box">
+                <!-- Company & Logo Header -->
+                <div class="flex flex-col sm:flex-row justify-between items-start border-b pb-4 gap-4">
+                    <div class="flex items-center gap-3">
+                        <div id="logoPreviewContainer" class="w-14 h-14 border rounded-lg flex items-center justify-center bg-gray-50 overflow-hidden shrink-0">
+                            <span class="text-[10px] text-gray-400">Logo</span>
+                        </div>
+                        <div>
+                            <h2 id="dispCompName" class="text-base sm:text-lg font-bold text-blue-600">Your Business Name</h2>
+                            <p id="dispCompGst" class="text-xs text-gray-500">GSTIN: 27AAAAA0000A1Z5</p>
+                            <p id="dispCompPhone" class="text-xs text-gray-500">Phone: 9185055316</p>
+                        </div>
+                    </div>
+                    <div class="w-full sm:w-auto text-left sm:text-right">
+                        <div class="text-xs font-bold text-gray-600">TAX INVOICE</div>
+                        <input type="text" id="invNo" value="INV-001" class="border p-1 rounded text-xs w-28 mb-1 font-medium">
+                        <br>
+                        <input type="date" id="invDate" class="border p-1 rounded text-xs">
+                    </div>
+                </div>
+
+                <!-- Client Select -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-gray-50 p-3 rounded-xl border text-xs">
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-1">Select Client (From Ledger)</label>
+                        <select id="invoiceClientSelect" onchange="fillClientDetails()" class="w-full p-2 border rounded bg-white text-xs">
+                            <option value="">-- Select Saved Client --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-1">Billed To Details</label>
+                        <input type="text" id="billClientName" placeholder="Client Name" class="w-full p-1.5 border rounded bg-white text-xs mb-1">
+                        <input type="text" id="billClientGst" placeholder="Client GSTIN" class="w-full p-1.5 border rounded bg-white text-xs">
+                    </div>
+                </div>
+
+                <!-- Items Table (Responsive Scroll) -->
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse text-xs min-w-[500px]" id="itemTable">
+                        <thead>
+                            <tr class="bg-blue-600 text-white">
+                                <th class="p-2 text-left">Item / Description</th>
+                                <th class="p-2 text-center w-20">HSN</th>
+                                <th class="p-2 text-center w-14">Qty</th>
+                                <th class="p-2 text-right w-20">Price</th>
+                                <th class="p-2 text-right w-24">Total</th>
+                                <th class="p-2 text-center w-10">×</th>
+                            </tr>
+                        </thead>
+                        <tbody id="itemRows">
+                            <tr>
+                                <td class="p-1.5"><input type="text" placeholder="Service / Product" class="w-full p-1 border rounded desc text-xs"></td>
+                                <td class="p-1.5"><input type="text" placeholder="9954" class="w-full p-1 border rounded text-center hsn text-xs" value="9954"></td>
+                                <td class="p-1.5"><input type="number" value="1" class="w-full p-1 border rounded text-center qty text-xs" oninput="calculateTotal()"></td>
+                                <td class="p-1.5"><input type="number" placeholder="0" class="w-full p-1 border rounded text-right price text-xs" oninput="calculateTotal()"></td>
+                                <td class="p-1.5 text-right font-medium row-total">₹0.00</td>
+                                <td class="p-1.5 text-center"><button onclick="this.closest('tr').remove(); calculateTotal();" class="text-red-500 font-bold">×</button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <button onclick="addRow()" class="bg-gray-200 text-gray-700 px-3 py-1 rounded text-xs font-medium hover:bg-gray-300">+ Add Item</button>
+
+                <!-- Totals Summary -->
+                <div class="flex justify-end border-t pt-3">
+                    <div class="w-full sm:w-64 space-y-1 text-xs">
+                        <div class="flex justify-between text-gray-600"><span>Subtotal:</span><span id="subTotal">₹0.00</span></div>
+                        <div class="flex justify-between text-gray-600"><span>CGST (9%):</span><span id="cgstAmt">₹0.00</span></div>
+                        <div class="flex justify-between text-gray-600"><span>SGST (9%):</span><span id="sgstAmt">₹0.00</span></div>
+                        <div class="flex justify-between font-bold text-sm border-t pt-1 text-blue-600"><span>Grand Total:</span><span id="grandTotal">₹0.00</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row gap-2 justify-center">
+                <button onclick="saveAndDownloadPDF()" class="bg-blue-600 text-white px-4 py-2 rounded-xl text-xs font-semibold shadow hover:bg-blue-700">Download PDF Invoice</button>
+                <button onclick="saveInvoiceToLedger()" class="bg-green-600 text-white px-4 py-2 rounded-xl text-xs font-semibold shadow hover:bg-green-700">Save to Client Ledger</button>
+            </div>
+        </section>
+
+        <!-- TAB 2: CLIENTS & LEDGER -->
+        <section id="section-clients" class="space-y-4 hidden">
+            <div class="bg-white p-4 rounded-2xl shadow-md space-y-3">
+                <h2 class="text-sm font-bold text-blue-600 border-b pb-2">Add New Client Account</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input type="text" id="newClientName" placeholder="Client Name" class="p-2 border rounded text-xs">
+                    <input type="text" id="newClientPhone" placeholder="Phone Number" class="p-2 border rounded text-xs">
+                    <input type="text" id="newClientGst" placeholder="GSTIN (Optional)" class="p-2 border rounded text-xs">
+                </div>
+                <button onclick="addClient()" class="bg-blue-600 text-white px-3 py-1.5 rounded text-xs font-medium hover:bg-blue-700">Add Client</button>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl shadow-md space-y-3">
+                <h2 class="text-sm font-bold text-blue-600 border-b pb-2">Client Accounts & Ledger Summary</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-gray-100 text-gray-700 border-b">
+                                <th class="p-2 text-left">Client Name</th>
+                                <th class="p-2 text-left">Phone</th>
+                                <th class="p-2 text-right">Total Invoiced</th>
+                                <th class="p-2 text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clientLedgerRows">
+                            <tr><td colspan="4" class="p-3 text-center text-gray-400">No clients added yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: COMPANY SETTINGS -->
+        <section id="section-settings" class="space-y-4 hidden">
+            <div class="bg-white p-4 rounded-2xl shadow-md space-y-3">
+                <h2 class="text-sm font-bold text-blue-600 border-b pb-2">Business Profile & Logo Setup</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-1">Company / Brand Name</label>
+                        <input type="text" id="settingCompName" class="w-full p-2 border rounded text-xs">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-1">GSTIN Number</label>
+                        <input type="text" id="settingCompGst" class="w-full p-2 border rounded text-xs">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-1">Phone Number</label>
+                        <input type="text" id="settingCompPhone" class="w-full p-2 border rounded text-xs">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-1">Company Logo</label>
+                        <input type="file" id="settingLogoFile" accept="image/*" onchange="handleLogoUpload(event)" class="w-full p-1 border rounded bg-gray-50 text-xs">
+                    </div>
+                </div>
+                <button onclick="saveSettings()" class="bg-blue-600 text-white px-4 py-2 rounded text-xs font-medium hover:bg-blue-700">Save Settings</button>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        document.getElementById('invDate').valueAsDate = new Date();
+
+        let settings = JSON.parse(localStorage.getItem('gst_settings')) || {
+            name: "Aakar Design",
+            gst: "27AAAAA0000A1Z5",
+            phone: "9185055316",
+            logo: ""
+        };
+
+        let clients = JSON.parse(localStorage.getItem('gst_clients')) || [];
+        let invoices = JSON.parse(localStorage.getItem('gst_invoices')) || [];
+
+        function loadSettingsToUI() {
+            document.getElementById('settingCompName').value = settings.name;
+            document.getElementById('settingCompGst').value = settings.gst;
+            document.getElementById('settingCompPhone').value = settings.phone;
+            
+            document.getElementById('dispCompName').innerText = settings.name;
+            document.getElementById('dispCompGst').innerText = "GSTIN: " + settings.gst;
+            document.getElementById('dispCompPhone').innerText = "Phone: " + settings.phone;
+
+            if(settings.logo) {
+                document.getElementById('logoPreviewContainer').innerHTML = `<img src="${settings.logo}" class="w-full h-full object-contain">`;
+            }
+        }
+        loadSettingsToUI();
+
+        function handleLogoUpload(event) {
+            const file = event.target.files[0];
+            if(file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    settings.logo = e.target.result;
+                    document.getElementById('logoPreviewContainer').innerHTML = `<img src="${settings.logo}" class="w-full h-full object-contain">`;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function saveSettings() {
+            settings.name = document.getElementById('settingCompName').value;
+            settings.gst = document.getElementById('settingCompGst').value;
+            settings.phone = document.getElementById('settingCompPhone').value;
+            localStorage.setItem('gst_settings', JSON.stringify(settings));
+            loadSettingsToUI();
+            alert('Company profile & settings saved successfully!');
+        }
+
+        function switchTab(tab) {
+            ['invoice', 'clients',
