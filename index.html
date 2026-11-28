@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GST & Ledger Billing App</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body class="bg-gray-100 text-gray-800 min-h-screen pb-16">
+    <!-- Header -->
+    <header class="bg-blue-600 text-white shadow-md sticky top-0 z-50 no-print">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <h1 class="text-base font-bold flex items-center gap-2"><span>📊</span> GST Billing & Ledger</h1>
+            <nav class="flex gap-1.5 bg-blue-700 p-1 rounded-xl w-full sm:w-auto justify-center">
+                <button onclick="switchTab('invoice')" id="tab-invoice" class="px-4 py-1.5 rounded-lg bg-blue-900 font-medium text-xs sm:text-sm flex-1 text-center">Invoice</button>
+                <button onclick="switchTab('clients')" id="tab-clients" class="px-4 py-1.5 rounded-lg hover:bg-blue-800 font-medium text-xs sm:text-sm flex-1 text-center">Clients & Ledger</button>
+                <button onclick="switchTab('settings')" id="tab-settings" class="px-4 py-1.5 rounded-lg hover:bg-blue-800 font-medium text-xs sm:text-sm flex-1 text-center">Profile</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto p-3 sm:p-6 space-y-6">
+        
+        <!-- TAB 1: INVOICE GENERATOR -->
+        <section id="section-invoice" class="space-y-4">
+            <!-- Corporate Professional Invoice Preview Box -->
+            <div id="invoice-print-container" class="bg-white p-6 sm:p-8 rounded-2xl shadow-lg space-y-6 border border-gray-200" style="font-family: Arial, sans-serif;">
+                
+                <!-- Top Header: Logo/Company & Invoice Title -->
+                <div class="flex flex-col sm:flex-row justify-between items-start border-b-2 border-blue-900 pb-5 gap-4">
+                    <div class="flex items-start gap-4">
+                        <div id="logoPreviewContainer" class="w-16 h-16 border rounded-lg flex items-center justify-center bg-gray-50 overflow-hidden shrink-0">
+                            <span class="text-[10px] text-gray-400">Logo</span>
+                        </div>
+                        <div class="space-y-1">
+                            <input type="text" id="invCompName" class="font-bold text-lg sm:text-xl text-blue-900 w-full border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none bg-transparent" placeholder="Company Name" oninput="syncEditableProfile()">
+                            <input type="text" id="invCompGst" class="text-xs text-gray-600 w-full border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none bg-transparent" placeholder="GSTIN" oninput="syncEditableProfile()">
+                            <input type="text" id="invCompPhone" class="text-xs text-gray-600 w-full border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none bg-transparent" placeholder="Phone" oninput="syncEditableProfile()">
+                            <input type="text" id="invCompEmail" class="text-xs text-gray-600 w-full border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none bg-transparent" placeholder="Email" oninput="syncEditableProfile()">
+                        </div>
+                    </div>
+                    <div class="text-left sm:text-right shrink-0">
+                        <div class="bg-blue-900 text-white px-3 py-1 text-xs font-bold rounded inline-block mb-2">TAX INVOICE</div>
+                        <div class="text-xs space-y-1">
+                            <div><strong class="text-gray-600">Invoice No:</strong> <input type="text" id="invNo" value="INV-001" class="border p-1 rounded text-xs w-28 text-right font-bold"></div>
+                            <div><strong class="text-gray-600">Date:</strong> <input type="date" id="invDate" class="border p-1 rounded text-xs text-right"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Billed To Details Box -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs space-y-2">
+                    <div class="flex justify-between items-center no-print">
+                        <span class="font-bold uppercase tracking-wider text-slate-500 text-[11px]">Bill To (Customer Details)</span>
+                        <select id="invoiceClientSelect" onchange="fillClientDetails()" class="p-1.5 border rounded bg-white text-xs">
+                            <option value="">-- Select Saved Client --</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                        <input type="text" id="billClientName" placeholder="Client / Business Name *" class="w-full p-1.5 border rounded bg-white text-xs font-semibold">
+                        <input type="text" id="billClientPhone" placeholder="Phone Number" class="w-full p-1.5 border rounded bg-white text-xs">
+                        <input type="text" id="billClientGst" placeholder="Client GSTIN (Optional)" class="w-full p-1.5 border rounded bg-white text-xs">
+                        <input type="text" id="billClientAddress" placeholder="Address & State" class="w-full p-1.5 border rounded bg-white text-xs">
+                    </div>
+                </div>
+
+                <!-- Professional Items Table -->
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse text-xs min-w-[550px]" id="itemTable">
+                        <thead>
+                            <tr class="bg-blue-900 text-white">
+                                <th class="p-2.5 text-center w-10">S.No</th>
+                                <th class="p-2.5 text-left">Item / Service Description</th>
+                                <th class="p-2.5 text-center w-24">HSN/SAC</th>
+                                <th class="p-2.5 text-center w-16">Qty</th>
+                                <th class="p-2.5 text-right w-24">Rate (₹)</th>
+                                <th class="p-2.5 text-right w-28">Amount (₹)</th>
+                                <th class="p-2.5 text-center w-10 no-print">×</th>
+                            </tr>
+                        </thead>
+                        <tbody id="itemRows" class="divide-y divide-gray-200">
+                            <tr>
+                                <td class="p-2 text-center text-gray-500">1</td>
+                                <td class="p-2"><input type="text" placeholder="Service / Product" class="w-full p-1 border rounded desc text-xs" value="Concrete Art Artifacts"></td>
+                                <td class="p-2"><input type="text" placeholder="6810" class="w-full p-1 border rounded text-center hsn text-xs" value="6810"></td>
+                                <td class="p-2"><input type="number" value="1" class="w-full p-1 border rounded text-center qty text-xs" oninput="calculateTotal()"></td>
+                                <td class="p-2"><input type="number" placeholder="0" class="w-full p-1 border rounded text-right price text-xs" value="1500" oninput="calculateTotal()"></td>
+                                <td class="p-2 text-right font-semibold row-total">₹1500.00</td>
+                                <td class="p-2 text-center no-print"><button onclick="this.closest('tr').remove(); calculateTotal();" class="text-red-500 font-bold">×</button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="no-print">
+                    <button onclick="addRow()" class="bg-gray-200 text-gray-700 px-3 py-1.5 rounded text-xs font-medium hover:bg-gray-300">+ Add Item</button>
+                </div>
+
+                <!-- Footer: Bank Details & Totals Summary -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 border-t pt-4 text-xs">
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
+                        <p class="font-bold text-slate-700">Bank Details for Payment:</p>
+                        <input type="text" id="invBankInfo" class="w-full border-b border-gray-300 focus:border-blue-500 outline-none bg-transparent text-gray-600" oninput="syncEditableProfile()">
+                        <p class="text-[10px] text-slate-400 pt-1">Thank you for your business!</p>
+                    </div>
+                    <div class="space-y-1.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                        <div class="flex justify-between text-gray-600"><span>Taxable Subtotal:</span><span id="subTotal">₹1500.00</span></div>
+                        <div class="flex justify-between text-gray-600"><span>CGST (9%):</span><span id="cgstAmt">₹135.00</span></div>
+                        <div class="flex justify-between text-gray-600"><span>SGST (9%):</span><span id="sgstAmt">₹135.00</span></div>
+                        <div class="flex justify-between font-bold text-sm border-t border-slate-300 pt-2 text-blue-900">
+                            <span>Grand Total:</span><span id="grandTotal">₹1770.00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Authorized Signatory -->
+                <div class="pt-8 flex justify-end text-xs">
+                    <div class="text-right">
+                        <p class="text-gray-600 font-medium">For <span id="signCompName" class="font-bold">Design Factory</span></p>
+                        <div class="h-12"></div>
+                        <p class="border-t border-gray-400 pt-1 font-semibold text-gray-700">Authorized Signatory</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons (Download, WhatsApp Share & Save to Ledger) -->
+            <div class="bg-white p-4 rounded-2xl shadow-md flex flex-wrap gap-3 justify-center items-center no-print">
+                <button onclick="downloadCorporatePDF()" class="bg-blue-600 text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow hover:bg-blue-700">📥 Download Bill</button>
+                <button onclick="sharePDFOnWhatsApp()" class="bg-green-600 text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow hover:bg-green-700">💬 Share PDF on WhatsApp</button>
+                <button onclick="saveInvoiceToLedger()" class="bg-indigo-600 text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow hover:bg-indigo-700">📁 Save Bill to Ledger</button>
+            </div>
+        </section>
+
+        <!-- TAB 2: CLIENTS & LEDGER -->
+        <section id="section-clients" class="space-y-4 hidden">
+            <!-- Add New Client -->
+            <div class="bg-white p-4 rounded-2xl shadow-md space-y-3">
+                <h2 class="text-sm font-bold text-blue-600 border-b pb-2">Add New Client Account</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <input type="text" id="newClientName" placeholder="Client / Business Name *" class="p-2 border rounded">
+                    <input type="text" id="newClientPhone" placeholder="Phone Number" class="p-2 border rounded">
+                    <input type="text" id="newClientGst" placeholder="GSTIN Number (Optional)" class="p-2 border rounded">
+                    <input type="text" id="newClientAddress" placeholder="Address & State" class="p-2 border rounded">
+                </div>
+                <button onclick="addClient()" class="bg-blue-600 text-white px-4 py-2 rounded text-xs font-medium hover:bg-blue-700">Add Client</button>
+            </div>
+
+            <!-- Client Summary Table -->
+            <div class="bg-white p-4 rounded-2xl shadow-md space-y-3">
+                <div class="flex justify-between items-center border-b pb-2">
+                    <h2 class="text-sm font-bold text-blue-600">Client Khata Summary (Debit / Credit)</h2>
+                    <button onclick="downloadAllClientsReport()" class="bg-gray-800 text-white px-3 py-1 rounded text-[11px] font-medium">📥 All Summary PDF</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs border-collapse min-w-[550px]">
+                        <thead>
+                            <tr class="bg-gray-100 text-gray-700 border-b">
+                                <th class="p-2 text-left">Client</th>
+                                <th class="p-2 text-right">Billed (Debit)</th>
+                                <th class="p-2 text-right">Paid (Credit)</th>
+                                <th class="p-2 text-right">Balance</th>
+                                <th class="p-2 text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clientLedgerRows">
+                            <tr><td colspan="5" class="p-3 text-center text-gray-400">No clients added yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Detailed Client Ledger View -->
+            <div id="clientDetailLedgerBox" class="bg-white p-4 rounded-2xl shadow-md space-y-3 hidden border-2 border-blue-200">
+                <div class="flex justify-between items-center border-b pb-2">
+                    <h3 class="text-sm font-bold text-blue-700 truncate pr-2" id="detailLedgerTitle">Client Statement</h3>
+                    <button onclick="document.getElementById('clientDetailLedgerBox').classList.add('hidden')" class="bg-gray-200 px-2.5 py-1 rounded text-[11px] font-bold shrink-0">✕</button>
+                </div>
+
+                <!-- Filters Bar -->
+                <div class="bg-gray-50 p-3 rounded-xl border space-y-3 text-xs">
+                    <div>
+                        <span class="block font-semibold text-gray-600 mb-1">Quick Period:</span>
+                        <div class="grid grid-cols-4 gap-1">
+                            <button onclick="filterPeriod(3)" class="bg-white border py-1.5 rounded hover:bg-blue-50 text-center font-medium">3 Mos</button>
+                            <button onclick="filterPeriod(6)" class="bg-white border py-1.5 rounded hover:bg-blue-50 text-center font-medium">6 Mos</button>
+                            <button onclick="filterPeriod(8)" class="bg-white border py-1.5 rounded hover:bg-blue-50 text-center font-medium">8 Mos</button>
+                            <button onclick="filterPeriod(12)" class="bg-white border py-1.5 rounded hover:bg-blue-50 text-center font-medium">1 Year</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t">
+                        <div>
+                            <label class="block font-semibold text-gray-600 mb-1">Financial Year (FY):</label>
+                            <select id="filterFY" onchange="filterByFinancialYear()" class="w-full p-1.5 border rounded bg-white">
+                                <option value="">-- Select FY --</option>
+                                <option value="2026-2027">FY 2026-27</option>
+                                <option value="2025-2026">FY 2025-26</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-gray-600 mb-1">Custom Dates:</label>
+                            <div class="flex items-center gap-1">
+                                <input type="date" id="filterStartDate" class="w-full p-1 border rounded bg-white text-[11px]">
+                                <span>to</span>
+                                <input type="date" id="filterEndDate" class="w-full p-1 border rounded bg-white text-[11px]">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 pt-1">
+                        <button onclick="applyCustomDateFilter()" class="flex-1 bg-blue-600 text-white py-1.5 rounded font-semibold">Apply Dates</button>
+                        <button onclick="resetLedgerFilter()" class="bg-gray-200 px-3 py-1.5 rounded font-medium">Reset</button>
+                        <button onclick="downloadClientStatementPDF()" class="flex-1 bg-green-600 text-white py-1.5 rounded font-semibold">📥 Download Statement PDF</button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-blue-50 text-blue-900 border-b">
+                                <th class="p-2 text-left">Date</th>
+                                <th class="p-2 text-left">Particulars</th>
+                                <th class="p-2 text-right">Debit (Bill)</th>
+                                <th class="p-2 text-right">Credit (Paid)</th>
+                                <th class="p-2 text-right">Balance</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detailLedgerBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: COMPANY SETTINGS -->
+        <section id="section-settings" class="space-y-4 hidden">
+            <div class="bg-white p-4 rounded-2xl shadow-md space-y-3">
+                <h2 class="text-sm font-bold text-blue-600 border-b pb-2">Business Profile, Email & Bank Details</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-1">Company / Brand Name</label>
+                        <input type="text" id="settingCompName" class="w-full p-2 border rounded text-xs" oninput="syncSettingsToInvoice()">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-1">GSTIN Number</label>
+                        <input type="text" id="settingCompGst" class="w-full p-2 border rounded text-xs" oninput="syncSettingsToInvoice()">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-1">Phone Number</label>
+                        <input type="text" id="settingCompPhone" class="w-full p-2 border rounded text-xs" oninput="syncSettingsToInvoice()">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-1">Email Address</label>
+                        <input type="email" id="settingCompEmail" class="w-full p-2 border rounded text-xs" oninput="syncSettingsToInvoice()">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-1">Bank Account & IFSC Info</label>
+                        <input type="text" id="settingBankInfo" class="w-full p-2 border rounded text-xs" oninput="syncSettingsToInvoice()">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-1">Company Logo (Upload)</label>
+                        <input type="file" id="settingLogoFile" accept="image/*" onchange="handleLogoUpload(event)" class="w-full p-1 border rounded bg-gray-50 text-xs">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        document.getElementById('invDate').valueAsDate = new Date();
+
+        let settings = JSON.parse(localStorage.getItem('gst_settings')) || {
+            name: "Design Factory",
+            gst: "GSTIN: 27AAAAA0000A1Z5",
+            phone: "Phone: 9185055316",
+            email: "Email: designfactory@gmail.com",
+            bank: "A/C: 1234567890 | IFSC: HDFC0000123",
+            logo: ""
+        };
+
+        let clients = JSON.parse(localStorage.getItem('gst_clients')) || [];
+        let transactions = JSON.parse(localStorage.getItem('gst_transactions')) || [];
+        let currentViewingClient = null;
+        let activeFilteredTransactions = [];
+
+        function loadSettingsToUI() {
+            document.getElementById('invCompName').value = settings.name;
+            document.getElementById('invCompGst').value = settings.gst;
+            document.getElementById('invCompPhone').value = settings.phone;
+            document.getElementById('invCompEmail').value = settings.email;
+            document.getElementById('invBankInfo').value = settings.bank;
+
+            document.getElementById('settingCompName').value = settings.name;
+            document.getElementById('settingCompGst').value = settings.gst;
+            document.getElementById('settingCompPhone').value = settings.phone;
+            document.getElementById('settingCompEmail').value = settings.email;
+            document.getElementById('settingBankInfo').value = settings.bank;
+            document.getElementById('signCompName').innerText = settings.name;
+
+            if(settings.logo) {
+                document.getElementById('logoPreviewContainer').innerHTML = `<img src="${settings.logo}" class="w-full h-full object-contain">`;
+            }
+        }
+        loadSettingsToUI();
+
+        function syncEditableProfile() {
+            settings.name = document.getElementById('invCompName').value;
+            settings.gst = document.getElementById('invCompGst').value;
+            settings.phone = document.getElementById('invCompPhone').value;
+            settings.email = document.getElementById('invCompEmail').value;
+            settings.bank = document.getElementById('invBankInfo').value;
+
+            document.getElementById('settingCompName').value = settings.name;
+            document.getElementById('settingCompGst').value = settings.gst;
+            document.getElementById('settingCompPhone').value = settings.phone;
+            document.getElementById('settingCompEmail').value = settings.email;
+            document.getElementById('settingBankInfo').value = settings.bank;
+            document.getElementById('signCompName').innerText = settings.name;
+            localStorage.setItem('gst_settings', JSON.stringify(settings));
+        }
+
+        function syncSettingsToInvoice() {
+            settings.name = document.getElementById('settingCompName').value;
+            settings.gst = document.getElementById('settingCompGst').value;
+            settings.phone = document.getElementById('settingCompPhone').value;
+            settings.email = document.getElementById('settingCompEmail').value;
+            settings.bank = document.getElementById('settingBankInfo').value;
+
+            document.getElementById('invCompName').value = settings.name;
+            document.getElementById('invCompGst').value = settings.gst;
+            document.getElementById('invCompPhone').value = settings.phone;
+            document.getElementById('invCompEmail').value = settings.email;
+            document.getElementById('invBankInfo').value = settings.bank;
+            document.getElementById('signCompName').innerText = settings.name;
+            localStorage.setItem('gst_settings', JSON.stringify(settings));
+        }
+
+        function handleLogoUpload(event) {
+            const file = event.target.files[0];
+            if(file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    settings.logo = e.target.result;
+                    document.getElementById('logoPreviewContainer').innerHTML = `<img src="${settings.logo}" class="w-full h-full object-contain">`;
+                    localStorage.setItem('gst_settings', JSON.stringify(settings));
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function switchTab(tab) {
+            ['invoice', 'clients', 'settings'].forEach(t => {
+                document.getElementById('section-' + t).classList.add('hidden');
+                document.getElementById('tab-' + t).classList.remove('bg-blue-900');
+            });
+            document.getElementById('section-' + tab).classList.remove('hidden');
+            document.getElementById('tab-' + tab).classList.add('bg-blue-900');
+            if(tab === 'clients') renderClientsLedger();
+            if(tab === 'invoice') updateClientDropdown();
+        }
+
+        function addClient() {
+            const name = document.getElementById('newClientName').value.trim();
+            const phone = document.getElementById('newClientPhone').value.trim();
+            const gst = document.getElementById('newClientGst').value.trim();
+            const address = document.getElementById('newClientAddress').value.trim();
+
+            if(!name) { alert('Please enter client name'); return; }
+            clients.push({ id: Date.now(), name, phone, gst, address });
+            localStorage.setItem('gst_clients', JSON.stringify(clients));
+            
+            document.getElementById('newClientName').value = '';
+            document.getElementById('newClientPhone').value = '';
+            document.getElementById('newClientGst').value = '';
+            document.getElementById('newClientAddress').value = '';
+            renderClientsLedger();
+            alert('Client added successfully!');
+        }
+
+        function updateClientDropdown() {
+            const select = document.getElementById('invoiceClientSelect');
+            select.innerHTML = '<option value="">-- Select Saved Client --</option>';
+            clients.forEach(c => {
+                select.innerHTML += `<option value="${c.name}|${c.phone}|${c.gst}|${c.address}">${c.name} (${c.phone || 'No Phone'})</option>`;
+            });
+        }
+        updateClientDropdown();
+
+        function fillClientDetails() {
+            const val = document.getElementById('invoiceClientSelect').value;
+            if(!val) return;
+            const [name, phone, gst, address] = val.split('|');
+            document.getElementById('billClientName').value = name;
+            document.getElementById('billClientPhone').value = phone === 'undefined' ? '' : phone;
+            document.getElementById('billClientGst').value = gst === 'undefined' ? '' : gst;
+            document.getElementById('billClientAddress').value = address === 'undefined' ? '' : address;
+        }
+
+        function renderClientsLedger() {
+            const tbody = document.getElementById('clientLedgerRows');
+            tbody.innerHTML = '';
+            if(clients.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-3 text-center text-gray-400">No clients added yet.</td></tr>`;
+                return;
+            }
+            clients.forEach(c => {
+                const clientTx = transactions.filter(t => t.client.toLowerCase() === c.name.toLowerCase());
+                const totalDebit = clientTx.filter(t => t.type === 'DEBIT').reduce((s, t) => s + t.amount, 0);
+                const totalCredit = clientTx.filter(t => t.type === 'CREDIT').reduce((s, t) => s + t.amount, 0);
+                const balance = totalDebit - totalCredit;
+
+                tbody.innerHTML += `
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="p-2 font-semibold">${c.name}<br><span class="text-[10px] text-gray-400">${c.phone || ''}</span></td>
+                        <td class="p-2 text-right text-gray-700">₹${totalDebit.toFixed(2)}</td>
+                        <td class="p-2 text-right text-green-600 font-medium">₹${totalCredit.toFixed(2)}</td>
+                        <td class="p-2 text-right font-bold ${balance > 0 ? 'text-red-600' : 'text-green-600'}">₹${balance.toFixed(2)}</td>
+                        <td class="p-2 text-center space-x-1">
+                            <button onclick="recordPayment('${c.name}')" class="bg-green-100 text-green-700 px-2 py-1 rounded text-[11px] font-semibold">+ Payment</button>
+                            <button onclick="viewClientStatement('${c.name}')" class="bg-blue-100 text-blue-700 px-2 py-1 rounded text-[11px] font-semibold">Ledger</button>
+                            <button onclick="deleteClient(${c.id})" class="text-red-500 text-[11px] px-1">✕</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function recordPayment(clientName) {
+            const amtStr = prompt(`Enter Payment Received (Credit) from ${clientName} (₹):`);
+            if(!amtStr) return;
+            const amount = parseFloat(amtStr);
+            if(isNaN(amount) || amount <= 0) { alert('Invalid amount'); return; }
+            const note = prompt('Payment Mode / Reference (e.g. UPI / Cash / Bank):', 'UPI / Cash') || 'Payment Received';
+            
+            const todayISO = new Date().toISOString().split('T')[0];
+            transactions.push({
+                id: Date.now(),
+                client: clientName,
+                date: todayISO,
+                displayDate: new Date().toLocaleDateString('en-IN'),
+                type: 'CREDIT',
+                desc: note,
+                amount: amount
+            });
+            localStorage.setItem('gst_transactions', JSON.stringify(transactions));
+            renderClientsLedger();
+            if(currentViewingClient === clientName) viewClientStatement(clientName);
+            alert(`₹${amount.toFixed(2)} payment added to ${clientName}'s ledger!`);
+        }
+
+        function viewClientStatement(clientName) {
+            currentViewingClient = clientName;
+            document.getElementById('clientDetailLedgerBox').classList.remove('hidden');
+            document.getElementById('detailLedgerTitle').innerText = `Account Statement: ${clientName}`;
+            resetLedgerFilter();
+        }
+
+        function renderFilteredTransactions(txList) {
+            const tbody = document.getElementById('detailLedgerBody');
+            tbody.innerHTML = '';
+            
+            if(txList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-3 text-center text-gray-400">No transactions found for this period.</td></tr>`;
+                return;
+            }
+
+            let runningBalance = 0;
+            txList.forEach(t => {
+                const debit = t.type === 'DEBIT' ? t.amount : 0;
+                const credit = t.type === 'CREDIT' ? t.amount : 0;
+                runningBalance += (debit - credit);
+
+                tbody.innerHTML += `
+                    <tr class="border-b">
+                        <td class="p-2">${t.displayDate || t.date}</td>
+                        <td class="p-2">${t.desc}</td>
+                        <td class="p-2 text-right text-red-600">${debit > 0 ? '₹' + debit.toFixed(2) : '-'}</td>
+                        <td class="p-2 text-right text-green-600">${credit > 0 ? '₹' + credit.toFixed(2) : '-'}</td>
+                        <td class="p-2 text-right font-bold">₹${runningBalance.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function resetLedgerFilter() {
+            document.getElementById('filterStartDate').value = '';
+            document.getElementById('filterEndDate').value = '';
+            document.getElementById('filterFY').value = '';
+            
+            const clientTx = transactions.filter(t => t.client.toLowerCase() === currentViewingClient.toLowerCase());
+            activeFilteredTransactions = [...clientTx].sort((a,b) => new Date(a.date) - new Date(b.date));
+            renderFilteredTransactions(activeFilteredTransactions);
+        }
+
+        function filterPeriod(months) {
+            if(!currentViewingClient) return;
+            const clientTx = transactions.filter(t => t.client.toLowerCase() === currentViewingClient.toLowerCase());
+            const cutoffDate = new Date();
+            cutoffDate.setMonth(cutoffDate.getMonth() - months);
+
+            activeFilteredTransactions = clientTx.filter(t => new Date(t.date) >= cutoffDate);
+            activeFilteredTransactions.sort((a,b) => new Date(a.date) - new Date(b.date));
+            renderFilteredTransactions(activeFilteredTransactions);
+        }
+
+        function filterByFinancialYear() {
+            const fy = document.getElementById('filterFY').value;
+            if(!fy || !currentViewingClient) return;
+            const [startYear, endYear] = fy.split('-');
+            const startDate = new Date(`${startYear}-04-01`);
+            const endDate = new Date(`${endYear}-03-31`);
+
+            const clientTx = transactions.filter(t => t.client.toLowerCase() === currentViewingClient.toLowerCase());
+            activeFilteredTransactions = clientTx.filter(t => {
+                const d = new Date(t.date);
+                return d >= startDate && d <= endDate;
+            });
+            activeFilteredTransactions.sort((a,b) => new Date(a.date) - new Date(b.date));
+            renderFilteredTransactions(activeFilteredTransactions);
+        }
+
+        function applyCustomDateFilter() {
+            const startStr = document.getElementById('filterStartDate').value;
+            const endStr = document.getElementById('filterEndDate').value;
+            if(!startStr || !endStr || !currentViewingClient) { alert('Please select start and end dates'); return; }
+
+            const startDate = new Date(startStr);
+            const endDate = new Date(endStr);
+            endDate.setHours(23, 59, 59);
+
+            const clientTx = transactions.filter(t => t.client.toLowerCase() === currentViewingClient.toLowerCase());
+            activeFilteredTransactions = clientTx.filter(t => {
+                const d = new Date(t.date);
+                return d >= startDate && d <= endDate;
+            });
+            activeFilteredTransactions.sort((a,b) => new Date(a.date) - new Date(b.date));
+            renderFilteredTransactions(activeFilteredTransactions);
+        }
+
+        function deleteClient(id) {
+            if(!confirm('Delete this client?')) return;
+            clients = clients.filter(c => c.id !== id);
+            localStorage.setItem('gst_clients', JSON.stringify(clients));
+            renderClientsLedger();
+        }
+
+        function addRow() {
+            const tbody = document.getElementById('itemRows');
+            const rowCount = tbody.rows.length + 1;
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td class="p-2 text-center text-gray-500">${rowCount}</td>
+                <td class="p-2"><input type="text" placeholder="Service / Product" class="w-full p-1 border rounded desc text-xs"></td>
+                <td class="p-2"><input type="text" placeholder="6810" class="w-full p-1 border rounded text-center hsn text-xs" value="6810"></td>
+                <td class="p-2"><input type="number" value="1" class="w-full p-1 border rounded text-center qty text-xs" oninput="calculateTotal()"></td>
+                <td class="p-2"><input type="number" placeholder="0" class="w-full p-1 border rounded text-right price text-xs" oninput="calculateTotal()"></td>
+                <td class="p-2 text-right font-semibold row-total">₹0.00</td>
+                <td class="p-2 text-center no-print"><button onclick="this.closest('tr').remove(); calculateTotal(); updateSerialNos();" class="text-red-500 font-bold">×</button></td>
+            `;
+            tbody.appendChild(row);
+            calculateTotal();
+        }
+
+        function updateSerialNos() {
+            const rows = document.querySelectorAll('#itemRows tr');
+            rows.forEach((row, idx) => {
+                row.cells[0].innerText = idx + 1;
+            });
+        }
+
+        function calculateTotal() {
+            let subTotal = 0;
+            document.querySelectorAll('#itemRows tr').forEach(row => {
+                const qty = parseFloat(row.querySelector('.qty').value) || 0;
+                const price = parseFloat(row.querySelector('.price').value) || 0;
+                const total = qty * price;
+                row.querySelector('.row-total').innerText = '₹' + total.toFixed(2);
+                subTotal += total;
+            });
+            const cgst = subTotal * 0.09;
+            const sgst = subTotal * 0.09;
+            const grandTotal = subTotal + cgst + sgst;
+
+            document.getElementById('subTotal').innerText = '₹' + subTotal.toFixed(2);
+            document.getElementById('cgstAmt').innerText = '₹' + cgst.toFixed(2);
+            document.getElementById('sgstAmt').innerText = '₹' + sgst.toFixed(2);
+            document.getElementById('grandTotal').innerText = '₹' + grandTotal.toFixed(2);
+        }
+
+        function saveInvoiceToLedger() {
+            const client = document.getElementById('billClientName').value.trim();
+            if(!client) { alert('Please enter or select a client name first'); return; }
+            
+            if(!clients.some(c => c.name.toLowerCase() === client.toLowerCase())) {
+                clients.push({
+                    id: Date.now(),
+                    name: client,
+                    phone: document.getElementById('billClientPhone').value.trim(),
+                    gst: document.getElementById('billClientGst').value.trim(),
+                    address: document.getElementById('billClientAddress').value.trim()
+                });
+                localStorage.setItem('gst_clients', JSON.stringify(clients));
+            }
+
+            const invNo = document.getElementById('invNo').value.trim() || 'INV';
+            const grandTotal = parseFloat(document.getElementById('grandTotal').innerText.replace('₹', '')) || 0;
+            const dateVal = document.getElementById('invDate').value || new Date().toISOString().split('T')[0];
+            
+            transactions.push({
+                id: Date.now(),
+                client: client,
+                date: dateVal,
+                displayDate: new Date(dateVal).toLocaleDateString('en-IN'),
+                type: 'DEBIT',
+                desc: `Tax Invoice (${invNo})`,
+                amount: grandTotal
+            });
+            localStorage.setItem('gst_transactions', JSON.stringify(transactions));
+            alert(`Bill (${invNo}) of ₹${grandTotal.toFixed(2)} saved to ${client}'s Debit ledger!`);
+        }
+
+        // Download Professional Corporate PDF
+        function downloadCorporatePDF() {
+            const element = document.getElementById('invoice-print-container');
+            const invNo = document.getElementById('invNo').value.trim() || 'INV-001';
+            const clientName = document.getElementById('billClientName').value.trim() || 'Customer';
+            const opt = {
+                margin:       5,
+                filename:     `${invNo}_${clientName}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            html2pdf().from(element).set(opt).save();
+        }
+
+        // Direct Share PDF on WhatsApp
+        function sharePDFOnWhatsApp() {
+            const element = document.getElementById('invoice-print-container');
+            const invNo = document.getElementById('invNo').value.trim() || 'INV-001';
+            const clientName = document.getElementById('billClientName').value.trim() || 'Customer';
+            const compName = document.getElementById('invCompName').value.trim() || 'Company';
+
+            const opt = {
+                margin:       5,
+                filename:     `${invNo}_${clientName}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf().from(element).set(opt).outputPdf('blob').then((pdfBlob) => {
+                const file = new File([pdfBlob], `${invNo}_${clientName}.pdf`, { type: 'application/pdf' });
+                
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    navigator.share({
+                        title: `Tax Invoice ${invNo}`,
+                        text: `Hello ${clientName}, here is your Tax Invoice (${invNo}) from ${compName}.`,
+                        files: [file]
+                    }).catch(error => console.log('Sharing cancelled', error));
+                } else {
+                    alert('Direct file sharing is not supported on this browser. Please use Download Bill.');
+                }
+            });
+        }
+    </script>
+</body>
+</html>
